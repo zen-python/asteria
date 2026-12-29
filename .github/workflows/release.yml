@@ -28,7 +28,7 @@ jobs:
           mkdir -p stage
           cp target/release/asteria target/release/asteria-cli stage/
           cp -r data stage/
-          cp README.md ARCHITECTURE.md LICENSE stage/
+          cp README.md ARCHITECTURE.md LICENSE-APACHE LICENSE-MIT stage/
           tar -czf "asteria-${GITHUB_REF_NAME}-linux-x86_64.tar.gz" -C stage .
           rm -rf stage
       - uses: actions/upload-artifact@v4
@@ -49,7 +49,7 @@ jobs:
         shell: pwsh
         run: |
           $archive = "asteria-$env:GITHUB_REF_NAME-windows-x86_64.zip"
-          Compress-Archive -Path target/release/asteria.exe,target/release/asteria-cli.exe,data,README.md,ARCHITECTURE.md,LICENSE -DestinationPath $archive
+          Compress-Archive -Path target/release/asteria.exe,target/release/asteria-cli.exe,data,README.md,ARCHITECTURE.md,LICENSE-APACHE,LICENSE-MIT -DestinationPath $archive
       - uses: actions/upload-artifact@v4
         with:
           name: windows-archive
@@ -78,7 +78,7 @@ jobs:
           cp "target/${{ matrix.target }}/release/asteria" \
              "target/${{ matrix.target }}/release/asteria-cli" "$stage/"
           cp -r data "$stage/"
-          cp README.md ARCHITECTURE.md LICENSE "$stage/"
+          cp README.md ARCHITECTURE.md LICENSE-APACHE LICENSE-MIT "$stage/"
           tar -czf "asteria-${GITHUB_REF_NAME}-${{ matrix.artifact }}.tar.gz" -C "$stage" .
           rm -rf "$stage"
       - uses: actions/upload-artifact@v4

@@ -67,7 +67,7 @@ impl MetaPool {
         off
     }
 
-    pub fn finish(mut self, path: &std::path::Path) -> Result<u32, String> {
+    pub fn finish(&mut self, path: &std::path::Path) -> Result<u32, String> {
         let off = 0usize;
         self.bytes[off + 8..off + 12].copy_from_slice(&self.count.to_le_bytes());
         std::fs::write(path, &self.bytes).map_err(|e| format!("write {}: {e}", path.display()))?;

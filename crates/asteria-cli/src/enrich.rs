@@ -5,18 +5,44 @@ use asteria_core::schema::{align8, DsoRecord};
 use bytemuck::bytes_of;
 use std::path::Path;
 
-pub fn enrich_catalog_lists(
-    out: &Path,
-    pool: &mut MetaPool,
-    named: &[crate::dso::NamedDso],
-) -> Result<(), String> {
+pub fn enrich_catalog_lists(out: &Path, pool: &mut MetaPool) -> Result<(), String> {
     let path = out.join("dso.dsodb");
     let bytes = std::fs::read(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    if bytes.len() < 32 {
+        return Err(format!("{}: truncated header", path.display()));
+    }
     let depth = bytes[8];
-    let cell_table = u64::from_le_bytes(bytes[16..24].try_into().unwrap());
-    let rec_off = u64::from_le_bytes(bytes[24..32].try_into().unwrap()) as usize;
-    let count = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
-    let mut recs: Vec<DsoRecord> = Vec::with_capacity(count);
+    let cell_table = u64::from_le_bytes(
+        bytes[16..24]
+            .try_into()
+            .map_err(|_| format!("{}: invalid cell table offset", path.display()))?,
+    );
+    let rec_off = usize::try_from(u64::from_le_bytes(
+        bytes[24..32]
+            .try_into()
+            .map_err(|_| format!("{}: invalid records offset", path.display()))?,
+    ))
+    .map_err(|_| format!("{}: records offset overflow", path.display()))?;
+    let count = u32::from_le_bytes(
+        bytes[12..16]
+            .try_into()
+            .map_err(|_| format!("{}: invalid record count", path.display()))?,
+    ) as usize;
+    let record_bytes = count
+        .checked_mul(std::mem::size_of::<DsoRecord>())
+        .ok_or_else(|| format!("{}: record size overflow", path.display()))?;
+    let record_end = rec_off
+        .checked_add(record_bytes)
+        .ok_or_else(|| format!("{}: records end overflow", path.display()))?;
+    if depth > 29 || cell_table as usize > bytes.len() || record_end > bytes.len() {
+        return Err(format!(
+            "{}: invalid catalog offsets or count",
+            path.display()
+        ));
+    }
+    let mut recs: Vec<DsoRecord> = Vec::new();
+    recs.try_reserve(count)
+        .map_err(|_| format!("{}: record count cannot be allocated", path.display()))?;
     for i in 0..count {
         let s = rec_off + i * std::mem::size_of::<DsoRecord>();
         recs.push(bytemuck::pod_read_unaligned(
@@ -28,12 +54,35 @@ pub fn enrich_catalog_lists(
         .map(|r| glam::DVec3::from_array(r.xyz.map(|x| x as f64)).normalize())
         .collect();
 
-    // Match a designation or a sky position to the nearest DSO within `max_sep_deg`.
-    let mut patch: std::collections::HashMap<usize, (u16, String, String, String)> =
-        std::collections::HashMap::new();
+    // Read the pre-enrichment meta store fully once; pool.intern appends new entries
+    // so all previous offsets remain valid during the patch loop.
+    let prev_entries: std::collections::HashMap<u32, asteria_core::schema::MetaEntry> = {
+        let path = out.join("catalog.meta");
+        let bytes = std::fs::read(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
+        std::iter::successors(Some(16u32), |&p| {
+            let s = p as usize;
+            if s + 9 > bytes.len() {
+                return None;
+            }
+            let total = 9 + bytes[s + 6] as usize + bytes[s + 7] as usize + bytes[s + 8] as usize;
+            Some(p + total as u32)
+        })
+        .filter_map(|p| asteria_core::schema::MetaEntry::from_le_bytes(&bytes[p as usize..], p))
+        .map(|e| (e.offset, e))
+        .collect()
+    };
+
+    // Index designations and common names by `recs` index (HEALPix container order).
     let mut by_desig: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    for (i, n) in named.iter().enumerate() {
-        for tok in n.desig.split_whitespace() {
+    let mut by_name: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for (i, r) in recs.iter().enumerate() {
+        let Some(m) = prev_entries.get(&r.meta_offset) else {
+            continue;
+        };
+        if !m.name.is_empty() {
+            by_name.entry(m.name.to_uppercase()).or_insert(i);
+        }
+        for tok in m.desig.split_whitespace() {
             let t = tok.to_uppercase();
             if (t.starts_with("NGC") || t.starts_with("IC"))
                 && t[3..].chars().all(|c| c.is_ascii_digit())
@@ -44,6 +93,10 @@ pub fn enrich_catalog_lists(
             }
         }
     }
+
+    // Match a designation or a sky position to the nearest DSO within `max_sep_deg`.
+    let mut patch: std::collections::HashMap<usize, (u16, String, String, String)> =
+        std::collections::HashMap::new();
     let nearest = |v: glam::DVec3, max_sep_deg: f64| -> Option<usize> {
         let mut best = None;
         for (i, &p) in positions.iter().enumerate() {
@@ -179,22 +232,18 @@ pub fn enrich_catalog_lists(
                 .trim_start_matches("NGC")
                 .trim_start_matches("IC")
                 .trim_start_matches('0');
-            if let Some(i) = named
-                .iter()
-                .position(|n| n.name.eq_ignore_ascii_case(target_name))
-            {
+            if let Some(&i) = by_name.get(&target_name.to_uppercase()) {
                 return Some(i);
             }
             let canonical = format!("{:0>4}", target_name);
             by_desig.get(&canonical).copied().filter(|&i| {
-                let (ra, dec) = (named[i].ra_deg, named[i].dec_deg);
                 catalog_lists::MESSIER_POS
                     .iter()
                     .find(|(id, _, _)| {
                         id.strip_prefix('M').and_then(|s| s.parse::<u32>().ok()) == Some(num)
                     })
                     .is_none_or(|&(_, mra, mdec)| {
-                        angular_sep_deg(radec_to_xyz(ra, dec), radec_to_xyz(mra, mdec)) < 1.0
+                        angular_sep_deg(positions[i], radec_to_xyz(mra, mdec)) < 1.0
                     })
             })
         })()
@@ -249,22 +298,6 @@ pub fn enrich_catalog_lists(
         }
     }
 
-    // Read the pre-enrichment meta store fully once; pool.intern appends new entries
-    // so all previous offsets remain valid during the patch loop.
-    let prev_entries: std::collections::HashMap<u32, asteria_core::schema::MetaEntry> = {
-        let bytes = std::fs::read(out.join("catalog.meta")).unwrap_or_default();
-        std::iter::successors(Some(16u32), |&p| {
-            let s = p as usize;
-            if s + 9 > bytes.len() {
-                return None;
-            }
-            let total = 9 + bytes[s + 6] as usize + bytes[s + 7] as usize + bytes[s + 8] as usize;
-            Some(p + total as u32)
-        })
-        .filter_map(|p| asteria_core::schema::MetaEntry::from_le_bytes(&bytes[p as usize..], p))
-        .map(|e| (e.offset, e))
-        .collect()
-    };
     let patch_count = patch.len();
     for (i, (tags, name, desig, extra)) in patch {
         let prev = prev_entries
@@ -331,4 +364,104 @@ pub fn enrich_catalog_lists(
         patch_count
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{container::write_container, meta::MetaPool};
+    use asteria_core::catalog::{vec3_to_f32, DsoDb, MetaStore};
+    use asteria_core::coords::radec_to_xyz;
+    use asteria_core::schema::{DsoRecord, DSO_MAGIC, META_FLAG_MESSIER, UNKNOWN_MAG};
+    use cdshealpix::nested::hash;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    #[test]
+    fn messier_tags_follow_container_order_and_preserve_metadata() {
+        static SEQ: AtomicU64 = AtomicU64::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "asteria-enrich-{}-{}",
+            std::process::id(),
+            SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let (m42_ra, m42_dec): (f64, f64) = (83.85, -5.45);
+        let (other_ra, other_dec): (f64, f64) = (151.414, 80.2857);
+        let c42 = hash(3, m42_ra.to_radians(), m42_dec.to_radians());
+        let cother = hash(3, other_ra.to_radians(), other_dec.to_radians());
+        let mut order = [(c42, "M42"), (cother, "other")];
+        order.sort_by_key(|(cell, _)| *cell);
+
+        let mut pool = MetaPool::new();
+        // Intern in the reverse of HEALPix record order so metadata indices
+        // cannot accidentally coincide with `recs` indices.
+        let mut offsets = std::collections::HashMap::new();
+        for &(_, key) in order.iter().rev() {
+            let off = if key == "M42" {
+                pool.intern(0, f32::NAN, "Orion Nebula", "NGC1976", "Type: Cl+N | Ori")
+            } else {
+                pool.intern(0, f32::NAN, "", "NGC3057", "Type: G | Sd | Dra | SB 22.73")
+            };
+            offsets.insert(key, off);
+        }
+        let rec = |ra: f64, dec: f64, mag: i16, off: u32| DsoRecord {
+            xyz: vec3_to_f32(radec_to_xyz(ra, dec)),
+            v_mag_milli: mag,
+            major_arcsec: 0,
+            minor_arcsec: 0,
+            pos_angle_deg: 0,
+            obj_type: 0,
+            _pad: [0; 3],
+            meta_offset: off,
+        };
+        write_container(
+            &dir.join("dso.dsodb"),
+            DSO_MAGIC,
+            3,
+            vec![
+                (c42, rec(m42_ra, m42_dec, 4000, offsets["M42"])),
+                (cother, rec(other_ra, other_dec, 13090, offsets["other"])),
+            ],
+            |r| {
+                if r.v_mag_milli == UNKNOWN_MAG {
+                    i16::MAX
+                } else {
+                    r.v_mag_milli
+                }
+            },
+        )
+        .unwrap();
+        pool.finish(&dir.join("catalog.meta")).unwrap();
+
+        enrich_catalog_lists(&dir, &mut pool).unwrap();
+        pool.finish(&dir.join("catalog.meta")).unwrap();
+
+        let db = DsoDb::open(&dir.join("dso.dsodb")).unwrap();
+        let meta = MetaStore::open(&dir.join("catalog.meta")).unwrap();
+        assert_eq!(db.len(), 2);
+        let m42 = db
+            .records()
+            .iter()
+            .find(|r| r.meta_offset != offsets["other"])
+            .unwrap();
+        let m42_meta = meta.get(m42.meta_offset).unwrap();
+        assert_eq!(m42_meta.name, "Orion Nebula");
+        assert!(m42_meta.desig.contains("M42 NGC1976"), "{}", m42_meta.desig);
+        assert_eq!(m42_meta.extra, "Type: Cl+N | Ori");
+        assert_ne!(m42_meta.flags & META_FLAG_MESSIER, 0);
+        assert!(m42.v_mag_milli == 4000);
+
+        let other = db
+            .records()
+            .iter()
+            .find(|r| r.meta_offset != m42.meta_offset)
+            .unwrap();
+        let other_meta = meta.get(other.meta_offset).unwrap();
+        assert_eq!(other_meta.desig, "NGC3057");
+        assert_eq!(other_meta.extra, "Type: G | Sd | Dra | SB 22.73");
+        assert_eq!(other_meta.flags & META_FLAG_MESSIER, 0);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

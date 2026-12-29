@@ -3,7 +3,7 @@ use crate::timezone::MachineTz;
 use asteria_core::observing::HorizonProfile;
 use asteria_render::chart::Marker;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Location {
@@ -149,7 +149,24 @@ impl ConfigDir {
 
     pub fn load_prefs(&self) -> Prefs {
         let path = self.path("prefs.toml");
-        let mut p: Prefs = read_toml(&path).unwrap_or_default();
+        let mut p = match read_toml(&path) {
+            Ok(p) => p,
+            Err(error) => {
+                if path.exists() {
+                    match backup_bad_file(&path) {
+                        Ok(backup) => eprintln!(
+                            "Could not read preferences ({}); backed them up to {} and using defaults",
+                            error,
+                            backup.display()
+                        ),
+                        Err(backup_error) => eprintln!(
+                            "Could not read preferences ({error}); backup failed: {backup_error}"
+                        ),
+                    }
+                }
+                Prefs::default()
+            }
+        };
         // Migrate legacy view fields from pre-compass prefs.toml.
         if let Ok(text) = std::fs::read_to_string(&path) {
             if let Ok(v) = text.parse::<toml::Value>() {
@@ -248,14 +265,54 @@ struct LocationsFile {
     locations: Vec<Location>,
 }
 
-fn read_toml<T: serde::de::DeserializeOwned>(p: &PathBuf) -> Result<T, String> {
+fn read_toml<T: serde::de::DeserializeOwned>(p: &Path) -> Result<T, String> {
     let s = std::fs::read_to_string(p).map_err(|e| e.to_string())?;
     toml::from_str(&s).map_err(|e| e.to_string())
 }
-fn write_toml<T: Serialize>(p: &PathBuf, v: &T) {
-    if let Ok(s) = toml::to_string_pretty(v) {
-        let _ = std::fs::write(p, s);
+fn write_toml<T: Serialize>(p: &Path, v: &T) {
+    match toml::to_string_pretty(v)
+        .map_err(|e| e.to_string())
+        .and_then(|s| write_atomic(p, s.as_bytes()))
+    {
+        Ok(()) => {}
+        Err(error) => eprintln!("Could not save {}: {error}", p.display()),
     }
+}
+
+fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| "missing parent directory".to_string())?;
+    std::fs::create_dir_all(parent).map_err(|e| format!("create directory: {e}"))?;
+    let temp = path.with_extension(format!(
+        "{}.tmp",
+        path.extension().and_then(|e| e.to_str()).unwrap_or("toml")
+    ));
+    std::fs::write(&temp, bytes).map_err(|e| format!("write temporary file: {e}"))?;
+    if std::fs::rename(&temp, path).is_err() {
+        #[cfg(windows)]
+        {
+            std::fs::remove_file(path).map_err(|e| format!("replace target: {e}"))?;
+            std::fs::rename(&temp, path).map_err(|e| format!("replace target: {e}"))?;
+        }
+        #[cfg(not(windows))]
+        return Err("replace target failed".to_string());
+    }
+    Ok(())
+}
+
+fn backup_bad_file(path: &Path) -> Result<PathBuf, String> {
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let backup = path.with_extension(format!(
+        "{}.bad-{timestamp}",
+        path.extension().and_then(|e| e.to_str()).unwrap_or("toml")
+    ));
+    std::fs::copy(path, &backup)
+        .map(|_| backup)
+        .map_err(|e| e.to_string())
 }
 
 /// Canonical built-in sites; La Serena is the default.
