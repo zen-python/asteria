@@ -49,6 +49,7 @@ pub struct Theme {
     pub ground_between: Color,
     pub ground_below: Color,
     pub foreground: Color,
+    pub compass: Color,
 }
 
 impl Theme {
@@ -77,6 +78,7 @@ impl Theme {
                 ground_between: Color::hex(0x14251C),
                 ground_below: Color::hex(0x0A1912),
                 foreground: Color::hex(0xE8EEF8),
+                compass: Color::hex(0xFDAC6A),
             },
             ThemeKind::NightVision => Self {
                 kind,
@@ -101,6 +103,7 @@ impl Theme {
                 ground_between: Color::hex(0x160000),
                 ground_below: Color::hex(0x0E0000),
                 foreground: Color::hex(0xFF3030),
+                compass: Color::hex(0xFF2222),
             },
             ThemeKind::Print => Self {
                 kind,
@@ -125,6 +128,7 @@ impl Theme {
                 ground_between: Color::hex(0xF0F0F0),
                 ground_below: Color::hex(0xEEEEEE),
                 foreground: Color::BLACK,
+                compass: Color::hex(0x333333),
             },
         }
     }

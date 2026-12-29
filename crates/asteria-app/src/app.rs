@@ -1656,7 +1656,7 @@ impl AsteriaApp {
     }
 
     fn right_dock(&mut self, ui: &mut egui::Ui, rect: Rect, theme: &Theme) {
-        const COUNT: usize = 15;
+        const COUNT: usize = 16;
         self.dock_scroll(ui, rect, theme, COUNT, |app, ui, r, _| {
             let slot = |n: usize| {
                 Rect::from_min_size(
@@ -1738,6 +1738,15 @@ impl AsteriaApp {
             if btn(
                 ui,
                 slot(7),
+                app.layers.compass_key,
+                icon!("compass", theme.dock_text.egui()),
+                "Toggle compass overlay",
+            ) {
+                app.layers.compass_key = !app.layers.compass_key;
+            }
+            if btn(
+                ui,
+                slot(8),
                 app.layers.ecliptic,
                 icon!("ecliptic", theme.dock_text.egui()),
                 "Toggle ecliptic (~)",
@@ -1746,7 +1755,7 @@ impl AsteriaApp {
             }
             if btn(
                 ui,
-                slot(8),
+                slot(9),
                 app.layers.grid_az,
                 icon!("grid-altaz", theme.dock_text.egui()),
                 "Toggle horizontal (Alt/Az) grid (Az)",
@@ -1755,7 +1764,7 @@ impl AsteriaApp {
             }
             if btn(
                 ui,
-                slot(9),
+                slot(10),
                 app.layers.grid_eq,
                 icon!("grid-radec", theme.dock_text.egui()),
                 "Toggle equatorial (RA/Dec) grid (Eq)",
@@ -1764,7 +1773,7 @@ impl AsteriaApp {
             }
             if btn(
                 ui,
-                slot(10),
+                slot(11),
                 app.layers.horizon_line,
                 icon!("horizon", theme.dock_text.egui()),
                 "Toggle astronomical horizon line (Hor)",
@@ -1773,7 +1782,7 @@ impl AsteriaApp {
             }
             if btn(
                 ui,
-                slot(11),
+                slot(12),
                 app.layers.galactic,
                 icon!("galactic-equator", theme.dock_text.egui()),
                 "Toggle galactic equator (Ga)",
@@ -1782,7 +1791,7 @@ impl AsteriaApp {
             }
             if btn(
                 ui,
-                slot(12),
+                slot(13),
                 app.layers.star_labels && app.layers.dso_labels,
                 icon!("labels", theme.dock_text.egui()),
                 "Toggle all labels (L)",
@@ -1792,7 +1801,7 @@ impl AsteriaApp {
             }
             if btn(
                 ui,
-                slot(13),
+                slot(14),
                 app.layers.horizon_mask,
                 icon!("horizon", theme.dock_text.egui()),
                 "Toggle horizon ground tint (H)",
@@ -1801,7 +1810,7 @@ impl AsteriaApp {
             }
             if btn(
                 ui,
-                slot(14),
+                slot(15),
                 false,
                 icon!("zoom-box", theme.dock_text.egui()),
                 "Create finder chart (Ctrl+P)",

@@ -761,9 +761,13 @@ pub fn render_chart(
         }
     }
 
+    if scene.layers.compass_key {
+        draw_compass_overlay(canvas, rect, &scene, &theme, &proj);
+    }
+
     canvas.pop_clip();
     if scene.show_frame {
-        draw_frame(canvas, rect, &proj, &scene, &theme, &stats);
+        draw_frame(canvas, rect, &scene, &theme, &stats);
     }
     stats
 }
@@ -1075,7 +1079,6 @@ fn draw_label(
 fn draw_frame(
     c: &mut dyn Canvas,
     rect: (f32, f32, f32, f32),
-    proj: &Projection,
     scene: &ChartScene,
     theme: &Theme,
     stats: &RenderStats,
@@ -1142,40 +1145,58 @@ fn draw_frame(
         hdr.chars().count() as f32 * 6.2 + 4.0,
         14.0,
     );
-    if scene.layers.compass_key {
-        let north = if let ViewFrame::Horizontal { az_deg, .. } = scene.view.frame {
-            let (_, _, u) = enu_basis(
-                az_deg,
-                match scene.view.frame {
-                    ViewFrame::Horizontal { alt_deg, .. } => alt_deg,
-                    _ => 0.0,
-                },
-            );
-            u
-        } else {
-            DVec3::Z
-        };
-        let north = enu_to_j2000(north, scene.jd_utc, &scene.observer);
-        let (nx, ny) = (north.dot(proj.right), north.dot(proj.up));
-        let ang = ny.atan2(nx) * (180.0 / std::f64::consts::PI) - 90.0;
-        let cx = w - 22.0;
-        let cy = h - 24.0;
-        c.circle(Point::new(cx, cy), 12.0, theme.label_dim, 0.8, None);
-        let rad = ang.to_radians();
-        c.line(
-            Point::new(cx, cy),
-            Point::new(cx + 10.0 * rad.cos() as f32, cy - 10.0 * rad.sin() as f32),
-            theme.foreground,
-            1.2,
-        );
-        c.text(
-            Point::new(cx - 3.0, cy - 26.0),
-            "N",
-            9.0,
-            theme.foreground,
-            true,
-        );
-    }
+}
+
+/// Unit screen direction (+x right, +y down) from the view center toward the
+/// observer's true north horizon point.
+fn compass_direction(scene: &ChartScene, proj: &Projection) -> Option<(f64, f64)> {
+    let north = enu_to_j2000(enu_basis(0.0, 0.0).0, scene.jd_utc, &scene.observer);
+    let dir = proj
+        .project(north)
+        .filter(|(x, y)| x.hypot(*y) > 1e-6)
+        .unwrap_or((north.dot(proj.right), north.dot(proj.up)));
+    let norm = dir.0.hypot(dir.1);
+    (norm > 1e-6).then_some((dir.0 / norm, -(dir.1 / norm)))
+}
+
+/// Bottom-right compass overlay: points toward the observer's true north
+/// horizon direction in the current projected view, labelled "N" only.
+fn draw_compass_overlay(
+    c: &mut dyn Canvas,
+    rect: (f32, f32, f32, f32),
+    scene: &ChartScene,
+    theme: &Theme,
+    proj: &Projection,
+) {
+    let (_, _, w, h) = rect;
+    let Some((ux, uy)) = compass_direction(scene, proj) else {
+        return;
+    };
+    let radius = 11.0f32;
+    let cx = w - 24.0;
+    let cy = h - 24.0;
+    let col = theme.compass;
+    c.circle(Point::new(cx, cy), radius, col, 1.0, None);
+    c.circle(Point::new(cx, cy), 1.5, col, 0.0, Some(col));
+    c.line(
+        Point::new(cx + 3.0 * ux as f32, cy + 3.0 * uy as f32),
+        Point::new(
+            cx + (radius - 1.0) * ux as f32,
+            cy + (radius - 1.0) * uy as f32,
+        ),
+        col,
+        1.6,
+    );
+    c.text(
+        Point::new(
+            cx + (radius + 3.0) * ux as f32 - 3.0,
+            cy + (radius + 3.0) * uy as f32 - 5.0,
+        ),
+        "N",
+        9.0,
+        col,
+        true,
+    );
 }
 
 pub fn dso_label_text(m: Option<&MetaEntry>, _r: &DsoRecord) -> String {
@@ -1443,5 +1464,43 @@ fn draw_compass_labels(
                 13.0,
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use asteria_core::ViewState;
+
+    fn scene_facing(az: f64, alt: f64) -> ChartScene {
+        let mut scene = ChartScene::default();
+        scene.view = ViewState::horizontal(az, alt, 60.0);
+        scene.jd_utc = 2461312.0;
+        scene.observer = Observer {
+            latitude_deg: -29.91,
+            longitude_deg: -71.25,
+            elevation_m: 28.0,
+        };
+        scene
+    }
+
+    #[test]
+    fn compass_points_to_observer_north_horizon() {
+        // Facing due East: true North is 90 degrees to the left.
+        let east = scene_facing(90.0, 0.0);
+        let (ux, uy) = compass_direction(&east, &east.projection()).unwrap();
+        assert!(ux < -0.99 && uy.abs() < 0.05, "east: ({ux}, {uy})");
+
+        // Facing North while tilted 30 degrees up: the north horizon is below center.
+        let north_up = scene_facing(0.0, 30.0);
+        let (ux, uy) = compass_direction(&north_up, &north_up.projection()).unwrap();
+        assert!(uy > 0.9 && ux.abs() < 0.05, "north-up: ({ux}, {uy})");
+    }
+
+    #[test]
+    fn theme_compass_colors_match_spec() {
+        assert_eq!(Theme::new(ThemeKind::Screen).compass.css(), "#fdac6a");
+        assert_eq!(Theme::new(ThemeKind::NightVision).compass.css(), "#ff2222");
+        assert_eq!(Theme::new(ThemeKind::Print).compass.css(), "#333333");
     }
 }
