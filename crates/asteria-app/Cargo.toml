@@ -1,0 +1,23 @@
+[package]
+name = "asteria-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "asteria"
+path = "src/main.rs"
+
+[dependencies]
+asteria-core.workspace = true
+asteria-render.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+dirs.workspace = true
+eframe.workspace = true
+egui.workspace = true
+egui_extras.workspace = true
+glam.workspace = true
+serde.workspace = true
+toml.workspace = true
+uuid.workspace = true

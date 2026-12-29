@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><link rel="stylesheet" href="help.css"></head>
+<body>
+  <h1>7. Ephemerides &amp; Printable Finder Charts</h1>
+  <p>Asteria computes astronomical positions locally from bundled <a href="#glossary-ephemeris">ephemeris</a> data without requiring an internet connection.</p>
+
+  <h2>Astronomical Models &amp; Precision</h2>
+  <ul>
+    <li><strong>Planetary Positions (VSOP87D):</strong> Bundled truncated <a href="#glossary-heliocentric">heliocentric</a> series from the Bureau des Longitudes for planetary coordinates over the supported time range.</li>
+    <li><a href="#glossary-ephemeris"><strong>Lunar Ephemeris</strong></a> (ELP2000-82B): Chapront-Touzé &amp; Chapront analytical lunar theory for Moon position and <a href="#glossary-lunar-phase">phase</a> calculations.</li>
+    <li><a href="#glossary-precession"><strong>Precession</strong></a> (IAU 2006): Continuous precession modeling transforms <a href="#glossary-j2000">J2000.0</a> <a href="#glossary-catalog">catalog</a> coordinates to the active <a href="#glossary-epoch">epoch</a> of date.</li>
+  </ul>
+
+  <h2>Finder Chart Workflow (<kbd>Ctrl+P</kbd>)</h2>
+  <ol>
+    <li><strong>Set Limiting Magnitudes:</strong> Adjust <code>S</code> (stars) and <code>D</code> (<a href="#glossary-deep-sky-object">deep-sky</a>) thresholds to match your local <a href="#glossary-bortle-class">Bortle sky class</a> and telescope <a href="#glossary-aperture">aperture</a>.</li>
+    <li><strong>Configure <a href="#glossary-eyepiece">Eyepiece</a> <a href="#glossary-reticle">Reticle</a>:</strong> Use the top-right magnification selector (e.g., <code>60x</code>) and <code>Box</code> overlay to match your finder scope or primary eyepiece <a href="#glossary-tfov">TFOV</a>.</li>
+    <li><strong>Export &amp; Print:</strong> Press <kbd>Ctrl+P</kbd> to render a clean, ink-friendly white-background finder chart ready for a clipboard and red flashlight.</li>
+  </ol>
+
+  <div class="callout">
+    <strong>Workflow:</strong> A wide-field finder chart (<code>FOV 15°</code>) can be paired with a zoomed eyepiece chart (<code>FOV 2°</code>) when locating faint NGC objects.
+  </div>
+</body>
+</html>

@@ -1,0 +1,15 @@
+[package]
+name = "asteria-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+epaint_default_fonts = "0.38"
+asteria-core.workspace = true
+bytemuck.workspace = true
+chrono.workspace = true
+egui.workspace = true
+glam.workspace = true
+krilla.workspace = true
+serde.workspace = true

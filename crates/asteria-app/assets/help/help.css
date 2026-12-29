@@ -1,0 +1,74 @@
+:root {
+  --bg: #161922;
+  --surface: #1e2330;
+  --border: #2d3446;
+  --text: #e4e8f1;
+  --muted: #9aa5be;
+  --accent: #6ea8fe;
+  --exercise: #f59e0b;
+}
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.55;
+  margin: 0;
+  padding: 16px 20px;
+  font-size: 14px;
+}
+h1 { font-size: 20px; margin: 0 0 6px; color: #fff; }
+h2 { font-size: 16px; margin: 18px 0 8px; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+h3 { font-size: 14px; margin: 12px 0 4px; color: #fff; }
+p { margin: 6px 0 10px; }
+ul, ol { margin: 6px 0 12px 20px; padding: 0; }
+li { margin-bottom: 5px; }
+kbd {
+  background: #262c3d;
+  border: 1px solid #3f4863;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: #f8fafc;
+}
+.badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+.badge-exercise { background: rgba(245, 158, 11, 0.15); color: var(--exercise); border: 1px solid rgba(245, 158, 11, 0.4); }
+.callout {
+  background: var(--surface);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  padding: 10px 12px;
+  margin: 12px 0;
+}
+.exercise-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--exercise);
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin: 12px 0;
+}
+.exercise-card h3 { margin-top: 0; color: var(--exercise); }
+.figure {
+  background: #11141c;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  margin: 12px 0;
+  text-align: center;
+}
+.figure img { max-width: 100%; height: auto; border-radius: 4px; }
+.figure-caption { font-size: 12px; color: var(--muted); margin-top: 6px; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
+th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+th { background: var(--surface); color: #fff; }

@@ -1,0 +1,62 @@
+[[locations]]
+name = "La Serena, CL"
+latitude_deg = -29.9094
+longitude_deg = -71.2519
+elevation_m = 28.0
+timezone = "America/Santiago"
+
+[[locations]]
+name = "Mauna Kea, HI"
+latitude_deg = 19.8207
+longitude_deg = -155.4681
+elevation_m = 4207.0
+timezone = "Pacific/Honolulu"
+
+[[locations]]
+name = "Flagstaff, AZ"
+latitude_deg = 35.1983
+longitude_deg = -111.6513
+elevation_m = 2106.0
+timezone = "America/Phoenix"
+
+[[locations]]
+name = "London, UK"
+latitude_deg = 51.5074
+longitude_deg = -0.1278
+elevation_m = 11.0
+timezone = "Europe/London"
+
+[[locations]]
+name = "Sydney, AU"
+latitude_deg = -33.8688
+longitude_deg = 151.2093
+elevation_m = 58.0
+timezone = "Australia/Sydney"
+
+[[locations]]
+name = "Tokyo, JP"
+latitude_deg = 35.6762
+longitude_deg = 139.6503
+elevation_m = 40.0
+timezone = "Asia/Tokyo"
+
+[[locations]]
+name = "Reykjavik, IS"
+latitude_deg = 64.1466
+longitude_deg = -21.9426
+elevation_m = 15.0
+timezone = "Atlantic/Reykjavik"
+
+[[locations]]
+name = "Amsterdam, NL"
+latitude_deg = 52.3676
+longitude_deg = 4.9041
+elevation_m = 2.0
+timezone = "Europe/Amsterdam"
+
+[[locations]]
+name = "Berlin, DE"
+latitude_deg = 52.52
+longitude_deg = 13.405
+elevation_m = 34.0
+timezone = "Europe/Berlin"

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><link rel="stylesheet" href="help.css"></head>
+<body>
+  <h1>2. Sky Coordinates Made Simple</h1>
+  <p>Astronomical positions are commonly described in two coordinate systems: the local horizon system (<a href="#glossary-altitude">Altitude</a>/<a href="#glossary-azimuth">Azimuth</a>) and the celestial equatorial system (<a href="#glossary-right-ascension">Right Ascension</a>/<a href="#glossary-declination">Declination</a>). Both use angular coordinates on the <a href="#glossary-celestial-sphere">celestial sphere</a>.</p>
+
+  <div class="figure">
+    <img src="alt_az_zenith.svg" alt="Altitude Azimuth Zenith Diagram">
+    <div class="figure-caption">Local Horizon Coordinate System: Azimuth measures compass direction; Altitude measures height above the horizon.</div>
+  </div>
+
+  <h2>Local Sky Terms (Horizon System)</h2>
+  <ul>
+    <li><a href="#glossary-horizon"><strong>Horizon</strong></a> (Alt 0°): The ring where Earth meets the sky. Objects below <code>0°</code> are hidden beneath the ground.</li>
+    <li><a href="#glossary-azimuth"><strong>Azimuth</strong></a> (Az 0°–360°): Compass direction along the horizon: <code>0°</code> = North, <code>90°</code> = East, <code>180°</code> = South, <code>270°</code> = West.</li>
+    <li><a href="#glossary-altitude"><strong>Altitude</strong></a> (Alt -90° to +90°): Elevation angle above the horizon. It is positive above the horizon and negative below it.</li>
+    <li><a href="#glossary-zenith"><strong>Zenith</strong></a> (Alt +90°): The point directly above your head.</li>
+    <li><a href="#glossary-nadir"><strong>Nadir</strong></a> (Alt -90°): The point directly beneath your feet on the opposite side of Earth.</li>
+    <li><strong>Local</strong> <a href="#glossary-meridian"><strong>Meridian</strong></a>: The great circle through due North (<code>Az 0°</code>), the Zenith, and due South (<code>Az 180°</code>). An object reaches its highest local altitude when it crosses the Meridian.</li>
+  </ul>
+
+  <div class="callout">
+    <strong>Exercise:</strong> Observe the Altitude and Azimuth values in the status bar. Use <kbd>Left</kbd>/<kbd>Right</kbd> to change Azimuth and <kbd>Up</kbd>/<kbd>Down</kbd> to change Altitude.
+  </div>
+
+  <h2>Camera Scale &amp; Brightness Limits</h2>
+  <ul>
+    <li><strong>FOV</strong> (<a href="#glossary-field-of-view"><strong>Field of View</strong></a>): Angular width of the sky shown on screen. A wide field permits contextual navigation; a narrow field displays a smaller region at greater detail.</li>
+    <li><a href="#glossary-magnitude-limit"><strong>Magnitude Limits</strong></a> (<code>S:7.0 D:3.0</code>): Limiting <a href="#glossary-apparent-magnitude">apparent magnitudes</a> for stars (<code>S</code>) and <a href="#glossary-deep-sky-object">deep-sky objects</a> (<code>D</code>). Lower values indicate brighter objects: Sirius is approximately <code>-1.46</code>, while faint naked-eye stars are near <code>+6.5</code>.</li>
+  </ul>
+  <p>The <a href="#glossary-apparent-magnitude">apparent magnitude</a> difference is related to the <a href="#glossary-flux">flux</a> ratio by <a href="#glossary-pogsons-relation">Pogson's relation</a>:</p>
+  <p><code>m₂ − m₁ = −2.5 log₁₀(F₂ / F₁)</code></p>
+  <p>A difference of five magnitudes corresponds to a flux ratio of 100.</p>
+
+</body>
+</html>

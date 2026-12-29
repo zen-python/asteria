@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><link rel="stylesheet" href="help.css"></head>
+<body>
+  <h1>1. Welcome &amp; Interface Tour</h1>
+  <p><strong>Asteria</strong> is a desktop planetarium and printable finder-chart application for sky exploration and telescope session planning.</p>
+
+  <div class="figure">
+    <img src="ui_overview.png" alt="Asteria Main Interface">
+    <div class="figure-caption">Asteria sky canvas with the horizon, time controls, tool rails, and live status readout.</div>
+  </div>
+
+  <h2>Screen Layout at a Glance</h2>
+  <ul>
+    <li><strong>Top Menu Bar:</strong> Access <em>File</em>, <em>View</em>, <em>Insert</em>, <em>Search</em>, <em>Planning</em>, <em>Tools</em>, and <em>Help</em>.</li>
+    <li><strong>Time &amp; Eyepiece Ribbon:</strong> Jump to <kbd>Now</kbd>, choose a time step (e.g., <code>1.0 hour</code>), animate sky rotation, or toggle the <code>60x</code> finder <code>Box</code>.</li>
+    <li><strong>Left Tool Rail:</strong> Clickable directional arrows (<kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd>) and playback controls for mouse-only navigation.</li>
+    <li><strong>Right Layer Rail:</strong> Toggle star names, NGC/Messier deep-sky markers, constellation lines, coordinate grids, horizon mask, and night-vision mode.</li>
+    <li><strong>Bottom Status Bar:</strong> Live readout of camera center (<code>Az</code> / <code>Alt</code>), Field of View (<code>FOV</code>), magnitude limits (<code>S</code> / <code>D</code>), date/time, visible object counts, and cursor coordinates.</li>
+  </ul>
+
+  <div class="callout">
+    <strong>Quick First Action:</strong> Click anywhere on the sky canvas and drag with your mouse (or press the <kbd>Arrow Keys</kbd>) to look around. Press <kbd>+</kbd> and <kbd>-</kbd> (or scroll your mouse wheel) to zoom in and out.
+  </div>
+
+  <h2>Toolbar Buttons</h2>
+  <p><strong>Location:</strong> Select the observing site used for <a href="#glossary-altitude">altitude</a>, <a href="#glossary-azimuth">azimuth</a>, and the local <a href="#glossary-horizon">horizon</a>.</p>
+  <p><strong>Now:</strong> Set the simulation time to the current system <a href="#glossary-utc">UTC</a> time (<kbd>N</kbd>).</p>
+  <p><strong>Step amount / unit:</strong> Choose the duration applied by a time step or by time playback.</p>
+  <p><strong>Previous day / Next day:</strong> Move the simulation backward or forward by one day (<kbd>Ctrl+Home</kbd> / <kbd>Ctrl+End</kbd>).</p>
+  <p><strong>Step back / Step forward:</strong> Move backward or forward by the selected step amount (<kbd>[</kbd> / <kbd>]</kbd>).</p>
+  <p><strong>Play / Pause:</strong> Start or stop animated <a href="#glossary-sidereal-motion">sidereal motion</a> (<kbd>Space</kbd>).</p>
+  <p><strong>Speed:</strong> Choose the playback multiplier for the simulation clock.</p>
+  <p><strong>Box:</strong> Reset the <a href="#glossary-field-of-view">field of view</a> to 60 degrees (<kbd>R</kbd>).</p>
+  <p><strong>Zoom in / Zoom out:</strong> Narrow or widen the field of view (<kbd>+</kbd> / <kbd>-</kbd>).</p>
+  <p><strong>Flip:</strong> Mirror the chart horizontally for a <a href="#glossary-star-diagonal">star diagonal</a> view (<kbd>F</kbd>).</p>
+  <p><strong>Inv:</strong> Rotate the chart 180 degrees for a <a href="#glossary-newtonian">Newtonian</a> view (<kbd>I</kbd>).</p>
+  <p><strong>S+ / S-:</strong> Include fainter or brighter stars by changing the <a href="#glossary-magnitude-limit">magnitude limit</a> (<kbd>Alt+S</kbd> / <kbd>Alt+Shift+S</kbd>).</p>
+  <p><strong>D+ / D-:</strong> Include fainter or brighter <a href="#glossary-deep-sky-object">deep-sky objects</a> (<kbd>Alt+D</kbd> / <kbd>Alt+Shift+D</kbd>). </p>
+  <p><strong>Eq:</strong> Toggle the <a href="#glossary-equatorial-grid">equatorial grid</a> of <a href="#glossary-right-ascension">right ascension</a> and <a href="#glossary-declination">declination</a> (<kbd>Ctrl+G</kbd>).</p>
+  <p><strong>Az:</strong> Toggle the <a href="#glossary-horizontal-grid">horizontal grid</a> of <a href="#glossary-azimuth">azimuth</a> and <a href="#glossary-altitude">altitude</a> (<kbd>Ctrl+A</kbd>).</p>
+  <p><strong>Hor:</strong> Toggle the local <a href="#glossary-astronomical-horizon">astronomical horizon</a> line (<kbd>Ctrl+H</kbd>).</p>
+  <p><strong>Theme:</strong> Cycle between Screen, Night Vision, and Print themes (<kbd>Ctrl+T</kbd>).</p>
+</body>
+</html>

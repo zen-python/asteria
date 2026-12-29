@@ -1,0 +1,27 @@
+location_name = "La Serena, CL"
+latitude_deg = -29.9094
+longitude_deg = -71.2519
+elevation_m = 28.0
+jd_utc = 2461041.0
+time_rate = 0.0
+star_mag_limit = 5.5
+dso_mag_limit = 8.0
+theme = "Screen"
+step_amount = 1.0
+step_unit = "hour"
+naked_eye_limit = 6.0
+aperture_mm = 100.0
+timezone = "Follow location"
+
+[view]
+fov_deg = 100.0
+orientation = "Normal"
+projection = "Stereographic"
+
+[view.frame.Horizontal]
+az_deg = 180.0
+alt_deg = 21.13114477157443
+
+[machine_tz]
+abbrev = "UTC"
+offset_secs = 0
