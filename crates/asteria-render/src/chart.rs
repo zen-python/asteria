@@ -9,7 +9,7 @@ use asteria_core::ephemeris::BodyPosition;
 use asteria_core::observing::HorizonProfile;
 use asteria_core::projection::Projection;
 use asteria_core::schema::{
-    format_catalog_id, DsoRecord, DsoType, MetaEntry, StarRecord, META_FLAG_MESSIER, UNKNOWN_MAG,
+    DsoRecord, DsoType, MetaEntry, StarRecord, META_FLAG_MESSIER, UNKNOWN_MAG,
 };
 use asteria_core::{CatalogSet, Observer};
 use glam::DVec3;
@@ -638,16 +638,10 @@ pub fn render_chart(
     }
     if scene.layers.dso_labels {
         for (r, m) in &sky.dsos {
-            let name = m
-                .as_ref()
-                .map(|x| x.name.clone())
-                .filter(|s| !s.is_empty())
-                .or_else(|| {
-                    m.as_ref()
-                        .map(|x| x.desig.clone())
-                        .filter(|s| !s.is_empty())
-                });
-            let Some(name) = name else { continue };
+            let name = dso_label_text(m.as_ref(), r);
+            if name.is_empty() {
+                continue;
+            }
             let v = DVec3::from_array(r.xyz.map(|x| x as f64)).normalize();
             let Some((px, py)) = proj.project(v) else {
                 continue;
@@ -1184,7 +1178,7 @@ fn draw_frame(
     }
 }
 
-pub fn dso_label_text(m: Option<&MetaEntry>, r: &DsoRecord) -> String {
+pub fn dso_label_text(m: Option<&MetaEntry>, _r: &DsoRecord) -> String {
     m.map(|x| {
         if !x.name.is_empty() {
             x.name.clone()
@@ -1192,7 +1186,7 @@ pub fn dso_label_text(m: Option<&MetaEntry>, r: &DsoRecord) -> String {
             x.desig.clone()
         }
     })
-    .unwrap_or_else(|| format_catalog_id(r.meta_offset))
+    .unwrap_or_default()
 }
 
 fn fill_tri_below_zero(c: &mut dyn Canvas, pts: [(Point, f64); 3], color: Color) {

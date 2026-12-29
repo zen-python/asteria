@@ -80,6 +80,22 @@ fn validate_container<T>(
     Ok((depth, rec_count, cell_offsets, records_ptr as *const T))
 }
 
+fn coverage_cells(depth: u8, cell_count: usize, center: DVec3, radius_deg: f64) -> Vec<usize> {
+    if depth == 0 || radius_deg >= 179.9 {
+        return (0..cell_count.saturating_sub(1)).collect();
+    }
+    let (ra, dec) = xyz_to_radec(center);
+    nested::cone_coverage_approx_flat(
+        depth,
+        ra * DEG2RAD,
+        dec * DEG2RAD,
+        radius_deg.clamp(0.0, 179.9) * DEG2RAD,
+    )
+    .iter()
+    .map(|&h| h as usize)
+    .collect()
+}
+
 impl StarDb {
     pub fn open(path: &Path) -> Result<Self, String> {
         let file = File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
@@ -140,17 +156,7 @@ impl StarDb {
     }
 
     fn coverage_cells(&self, center: DVec3, radius_deg: f64) -> Vec<usize> {
-        if self.depth == 0 || radius_deg >= 179.9 {
-            return (0..self.cell_offsets.len().saturating_sub(1)).collect();
-        }
-        let (ra, dec) = xyz_to_radec(center);
-        let cells = nested::cone_coverage_approx_flat(
-            self.depth,
-            ra * DEG2RAD,
-            dec * DEG2RAD,
-            radius_deg.clamp(0.0, 179.9) * DEG2RAD,
-        );
-        cells.iter().map(|&h| h as usize).collect()
+        coverage_cells(self.depth, self.cell_offsets.len(), center, radius_deg)
     }
 
     pub fn mag_range(&self) -> (f64, f64) {
@@ -218,20 +224,7 @@ impl DsoDb {
         let mut out = Vec::new();
         let cos_r = radius_deg.to_radians().cos();
         let limit_milli = (mag_limit * 1000.0).round() as i16;
-        let cells: Vec<usize> = if self.depth == 0 || radius_deg >= 179.9 {
-            (0..self.cell_offsets.len().saturating_sub(1)).collect()
-        } else {
-            let (ra, dec) = xyz_to_radec(center);
-            nested::cone_coverage_approx_flat(
-                self.depth,
-                ra * DEG2RAD,
-                dec * DEG2RAD,
-                radius_deg.clamp(0.0, 179.9) * DEG2RAD,
-            )
-            .iter()
-            .map(|&h| h as usize)
-            .collect()
-        };
+        let cells = coverage_cells(self.depth, self.cell_offsets.len(), center, radius_deg);
         let recs = self.records();
         for cell in cells {
             if cell >= self.cell_offsets.len() - 1 {
@@ -292,9 +285,31 @@ impl MetaStore {
         if &header.magic != META_MAGIC {
             return Err(format!("{}: bad magic", path.display()));
         }
+        let declared = header.entry_count as usize;
+        let minimum_bytes = mmap.len().saturating_sub(16);
+        if declared > minimum_bytes / 9 {
+            return Err(format!("{}: entry_count exceeds file size", path.display()));
+        }
+        let mut pos = 16;
+        let mut parsed = 0usize;
+        while pos < mmap.len() {
+            let Some(entry) = MetaEntry::from_le_bytes(&mmap[pos..], pos as u32) else {
+                return Err(format!("{}: corrupt metadata entry", path.display()));
+            };
+            pos = pos
+                .checked_add(9 + entry.name.len() + entry.desig.len() + entry.extra.len())
+                .ok_or_else(|| format!("{}: metadata offset overflow", path.display()))?;
+            parsed += 1;
+        }
+        if parsed != declared {
+            return Err(format!(
+                "{}: entry_count {declared} does not match {parsed} entries",
+                path.display()
+            ));
+        }
         Ok(Self {
             _mmap: mmap,
-            entry_count: header.entry_count as usize,
+            entry_count: declared,
         })
     }
 
@@ -315,7 +330,7 @@ impl MetaStore {
 
     /// Iterate all entries in file order.
     pub fn iter(&self) -> Vec<MetaEntry> {
-        let mut out = Vec::with_capacity(self.entry_count);
+        let mut out = Vec::new();
         let mut pos = 16;
         while pos + 9 <= self._mmap.len() {
             match MetaEntry::from_le_bytes(&self._mmap[pos..], pos as u32) {

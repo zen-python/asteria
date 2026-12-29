@@ -9,3 +9,6 @@
 .cargo/config.toml
 __pycache__/
 *.pyc
+*.exe
+asteria
+asteria-cli

@@ -94,11 +94,15 @@ pub fn show_dialogs(app: &mut AsteriaApp, ui: &mut egui::Ui) {
 }
 
 fn search_dialog(app: &mut AsteriaApp, ui: &mut egui::Ui) {
-    ui.add(
+    let response = ui.add(
         egui::TextEdit::singleline(&mut app.search_query)
             .hint_text("Name, M31, NGC 7000, HIP 32349, TYC 1234-567-1…")
             .desired_width(f32::INFINITY),
     );
+    if app.search_focus_pending {
+        response.request_focus();
+        app.search_focus_pending = false;
+    }
     ui.separator();
     let q = app.search_query.trim().to_lowercase();
     let bodies: Vec<Body> = Body::ALL

@@ -66,20 +66,12 @@ fn s<'a>(fields: &'a [&'a str], i: usize) -> &'a str {
     fields.get(i).copied().unwrap_or("").trim()
 }
 
-#[derive(Clone, Debug)]
-pub struct NamedDso {
-    pub desig: String,
-    pub name: String,
-    pub ra_deg: f64,
-    pub dec_deg: f64,
-}
-
 pub fn build_dsos(
     raw: &Path,
     out: &Path,
     pool: &mut MetaPool,
     hip_to_meta: &HashMap<u32, u32>,
-) -> Result<Vec<NamedDso>, String> {
+) -> Result<(), String> {
     let path = raw.join("NGC.csv");
     let text =
         std::fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
@@ -93,7 +85,6 @@ pub fn build_dsos(
     };
 
     let mut records: Vec<(u64, DsoRecord)> = Vec::with_capacity(14_000);
-    let mut named = Vec::new();
 
     for line in lines {
         if line.is_empty() {
@@ -108,9 +99,14 @@ pub fn build_dsos(
             Some(x) => x,
             None => continue,
         };
+        let type_str = s(&v, idx("Type"));
+        // OpenNGC "Dup" and "NonEx" rows are cross-reference placeholders at an
+        // existing object's coordinates or plate defects, not distinct sky objects.
+        if type_str == "Dup" || type_str == "NonEx" {
+            continue;
+        }
         let name_col = s(&v, idx("Name"));
         let desig = name_col.to_uppercase();
-        let type_str = s(&v, idx("Type"));
         // OpenNGC type from the M/Catalog identifier column when Type is empty (e.g. NGC 869).
         let type_str = if type_str.is_empty() {
             let mc = s(&v, idx("M"));
@@ -265,18 +261,10 @@ pub fn build_dsos(
         };
         let cell = hash(3, ra * DEG2RAD, dec * DEG2RAD);
         records.push((cell, rec));
-        if flags != 0 || !label.is_empty() || desig.starts_with('M') || desig.starts_with("NGC") {
-            let off = pool.intern(flags, f32::NAN, &label, &id_desig, &extra);
-            // Patch meta offset on the just-pushed record.
-            if let Some((_, record)) = records.last_mut() {
-                record.meta_offset = off;
-            }
-            named.push(NamedDso {
-                desig: id_desig,
-                name: label,
-                ra_deg: ra,
-                dec_deg: dec,
-            });
+        // Every drawn DSO needs a non-empty designation so it can be labelled and identified.
+        let off = pool.intern(flags, f32::NAN, &label, &id_desig, &extra);
+        if let Some((_, record)) = records.last_mut() {
+            record.meta_offset = off;
         }
     }
 
@@ -287,13 +275,59 @@ pub fn build_dsos(
             r.v_mag_milli
         }
     })?;
-    eprintln!("DSOs: {} records, {} named", count, named.len());
+    eprintln!("DSOs: {} records", count);
     let _ = hip_to_meta;
-    Ok(named)
+    Ok(())
 }
 
 fn starts_with_word(haystack: &str, needle: &str) -> bool {
     haystack
         .split([',', '|', ' '])
         .any(|w| w.eq_ignore_ascii_case(needle))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use asteria_core::catalog::{DsoDb, MetaStore};
+    use asteria_core::schema::NO_META;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    #[test]
+    fn every_dso_has_a_label_and_duplicate_rows_are_skipped() {
+        static SEQ: AtomicU64 = AtomicU64::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "asteria-dso-{}-{}",
+            std::process::id(),
+            SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let raw = dir.join("raw");
+        let out = dir.join("out");
+        std::fs::create_dir_all(&raw).unwrap();
+        std::fs::create_dir_all(&out).unwrap();
+        let header = "Name;Type;RA;Dec;Const;MajAx;MinAx;PosAng;B-Mag;V-Mag;SurfBr;Hubble;M;Identifiers;Common names;OpenNGC notes";
+        let rows = [
+            "IC0410;G;04:32:06.12;+00:34:02.5;Tau;1.36;0.57;129;14.74;;24.11;S0;;;;",
+            "NGC1608;Dup;04:32:06.12;+00:34:02.5;Tau;;;;;;;;;1593;;;",
+            "IC9999;NonEx;04:32:06.12;+00:34:02.5;Tau;;;;;;;;;;;;",
+        ];
+        std::fs::write(
+            raw.join("NGC.csv"),
+            format!("{}\n{}\n", header, rows.join("\n")),
+        )
+        .unwrap();
+
+        let mut pool = MetaPool::new();
+        build_dsos(&raw, &out, &mut pool, &HashMap::new()).unwrap();
+        pool.finish(&out.join("catalog.meta")).unwrap();
+
+        let db = DsoDb::open(&out.join("dso.dsodb")).unwrap();
+        let meta = MetaStore::open(&out.join("catalog.meta")).unwrap();
+        assert_eq!(db.len(), 1);
+        let rec = db.records()[0];
+        assert_ne!(rec.meta_offset, NO_META);
+        assert_eq!(meta.get(rec.meta_offset).unwrap().desig, "IC0410");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

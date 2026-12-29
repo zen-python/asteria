@@ -56,6 +56,25 @@ enum Command {
         title: Option<String>,
         #[arg(long)]
         location: Option<String>,
+        /// UTC observing time: YYYY-MM-DD HH:MM:SS or RFC 3339.
+        #[arg(long)]
+        date: Option<String>,
+        /// Observer latitude in degrees (-90..90).
+        #[arg(long)]
+        lat: Option<f64>,
+        /// Observer longitude in degrees (east positive).
+        #[arg(long)]
+        lon: Option<f64>,
+        /// Observer elevation in metres.
+        #[arg(long)]
+        elev: Option<f64>,
+        /// Draw the Alt/Az coordinate grid.
+        #[arg(long)]
+        grid_az: bool,
+        #[arg(long, default_value = "612.0")]
+        width: f32,
+        #[arg(long, default_value = "792.0")]
+        height: f32,
     },
     /// Print catalog summary and run a cone/search query.
     Info {
@@ -81,9 +100,44 @@ fn main() -> Result<(), String> {
             out,
             title,
             location,
+            date,
+            lat,
+            lon,
+            elev,
+            grid_az,
+            width,
+            height,
         } => {
+            if !width.is_finite() || width <= 0.0 || !height.is_finite() || height <= 0.0 {
+                return Err("--width and --height must be positive finite numbers".into());
+            }
+            let mut observer = asteria_core::Observer::default();
+            if let Some(v) = lat {
+                if !v.is_finite() || !(-90.0..=90.0).contains(&v) {
+                    return Err("--lat must be a finite number in -90..90".into());
+                }
+                observer.latitude_deg = v;
+            }
+            if let Some(v) = lon {
+                if !v.is_finite() || !(-180.0..=180.0).contains(&v) {
+                    return Err("--lon must be a finite number in -180..180".into());
+                }
+                observer.longitude_deg = v;
+            }
+            if let Some(v) = elev {
+                if !v.is_finite() {
+                    return Err("--elev must be a finite number".into());
+                }
+                observer.elevation_m = v;
+            }
+            let jd_utc = match date.as_deref() {
+                Some(s) => parse_chart_date(s)?,
+                None => asteria_core::coords::julian_date(chrono::Utc::now()),
+            };
             let cat = asteria_core::CatalogSet::open(&catalogs)?;
             let mut scene = asteria_render::chart::ChartScene::default();
+            scene.observer = observer;
+            scene.layers.grid_az = grid_az;
             scene.view = asteria_core::ViewState {
                 frame: asteria_core::ViewFrame::Equatorial {
                     ra_deg: ra,
@@ -98,10 +152,10 @@ fn main() -> Result<(), String> {
             scene.show_frame = true;
             scene.title = title.unwrap_or_else(|| "Asteria Finder Chart".into());
             scene.location_label = location.unwrap_or_default();
-            scene.jd_utc = asteria_core::coords::julian_date(chrono::Utc::now());
+            scene.jd_utc = jd_utc;
             let bytes = match format.to_lowercase().as_str() {
-                "svg" => asteria_render::export_svg(&cat, &scene, 612.0, 792.0)?.into_bytes(),
-                "pdf" => asteria_render::export_pdf(&cat, &scene, 612.0, 792.0)?,
+                "svg" => asteria_render::export_svg(&cat, &scene, width, height)?.into_bytes(),
+                "pdf" => asteria_render::export_pdf(&cat, &scene, width, height)?,
                 other => {
                     return Err(format!(
                         "unsupported chart format: {other} (use svg or pdf)"
@@ -132,10 +186,12 @@ fn build_all(raw: &Path, out: &Path) -> Result<(), String> {
     let star_res = stars::build_stars(raw, out, &mut pool)?;
     eprintln!("Stars: {:?}", star_res.counts);
 
-    let named = dso::build_dsos(raw, out, &mut pool, &star_res.hip_to_meta)?;
+    dso::build_dsos(raw, out, &mut pool, &star_res.hip_to_meta)?;
+    // Flush pre-enrichment metadata so enrich can read valid existing offsets and append to them.
+    pool.finish(&out.join("catalog.meta"))?;
 
     // Attach Messier/Caldwell flags and names to DSO metadata where designations match.
-    enrich::enrich_catalog_lists(out, &mut pool, &named)?;
+    enrich::enrich_catalog_lists(out, &mut pool)?;
     build_constellations(raw, out)?;
 
     let count = pool.finish(&out.join("catalog.meta"))?;
@@ -293,4 +349,70 @@ fn build_constellations(raw: &Path, out: &Path) -> Result<(), String> {
         bounds.len()
     );
     Ok(())
+}
+
+/// Parse a UTC chart date in the app's display format or RFC 3339.
+fn parse_chart_date(s: &str) -> Result<f64, String> {
+    let dt = chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S")
+        .map(|dt| chrono::TimeZone::from_utc_datetime(&chrono::Utc, &dt))
+        .or_else(|_| {
+            chrono::DateTime::parse_from_rfc3339(s).map(|dt| dt.with_timezone(&chrono::Utc))
+        })
+        .map_err(|_| {
+            format!("invalid --date {s:?}: expected 'YYYY-MM-DD HH:MM:SS' (UTC) or RFC 3339")
+        })?;
+    Ok(asteria_core::coords::julian_date(dt))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chart_date_accepts_app_format_and_rfc3339() {
+        let expected = asteria_core::coords::julian_date(
+            chrono::DateTime::parse_from_rfc3339("2026-12-30T02:01:34Z")
+                .unwrap()
+                .with_timezone(&chrono::Utc),
+        );
+        assert_eq!(parse_chart_date("2026-12-30 02:01:34").unwrap(), expected);
+        assert_eq!(parse_chart_date("2026-12-30T02:01:34Z").unwrap(), expected);
+        assert!(parse_chart_date("not-a-date").is_err());
+    }
+
+    #[test]
+    fn chart_accepts_observer_grid_and_size_options() {
+        let args = Args::try_parse_from([
+            "asteria-cli",
+            "chart",
+            "--date=2026-12-30 02:01:34",
+            "--lat=-29.91",
+            "--lon=-71.25",
+            "--elev=28",
+            "--grid-az",
+            "--width=723.97",
+            "--height=543.97",
+        ])
+        .unwrap();
+        let Command::Chart {
+            date,
+            lat,
+            lon,
+            elev,
+            grid_az,
+            width,
+            height,
+            ..
+        } = args.cmd
+        else {
+            panic!("expected chart command");
+        };
+        assert_eq!(date.as_deref(), Some("2026-12-30 02:01:34"));
+        assert_eq!(lat, Some(-29.91));
+        assert_eq!(lon, Some(-71.25));
+        assert_eq!(elev, Some(28.0));
+        assert!(grid_az);
+        assert_eq!(width, 723.97);
+        assert_eq!(height, 543.97);
+    }
 }

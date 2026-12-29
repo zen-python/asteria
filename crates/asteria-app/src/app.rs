@@ -296,6 +296,7 @@ pub struct AsteriaApp {
     pub inspector: Option<InspectorState>,
     pub body_rts_cache: Option<(Body, i64, asteria_core::observing::RiseTransitSet)>,
     pub search_query: String,
+    pub search_focus_pending: bool,
     pub date_input: String,
     pub chart: ChartExportState,
     pub playing: bool,
@@ -366,6 +367,7 @@ impl AsteriaApp {
             inspector: None,
             body_rts_cache: None,
             search_query: String::new(),
+            search_focus_pending: false,
             date_input: String::new(),
             chart: ChartExportState {
                 title: "M42 - Orion Nebula".into(),
@@ -479,6 +481,7 @@ impl AsteriaApp {
             Dialog::Shortcuts => self.shortcut_filter.clear(),
             _ => {}
         }
+        self.search_focus_pending = matches!(dlg, Dialog::Search);
         self.dialog = Some(dlg);
     }
 
@@ -818,7 +821,7 @@ impl AsteriaApp {
             return;
         }
         if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(Key::F)) {
-            self.dialog = Some(Dialog::Search);
+            self.open_dialog(Dialog::Search);
         }
         if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(Key::P)) {
             self.dialog = Some(Dialog::FinderChart);
@@ -1095,7 +1098,7 @@ impl eframe::App for AsteriaApp {
                     });
                     ui.menu_button("Search", |ui| {
                         if ui.button("Quick Find…  (Ctrl+F)").clicked() {
-                            self.dialog = Some(Dialog::Search);
+                            self.open_dialog(Dialog::Search);
                             ui.close();
                         }
                         if ui.button("Solar System Ephemeris…").clicked() {
@@ -2235,6 +2238,7 @@ mod tests {
             shortcut_filter: String::new(),
             inspector: None,
             search_query: String::new(),
+            search_focus_pending: false,
             date_input: String::new(),
             chart: ChartExportState::default(),
             playing: false,
@@ -2264,6 +2268,24 @@ mod tests {
         assert!((local.y - (300.0 - py)).abs() < 1e-3);
         assert!((local.x - (rect.width() * 0.5 + px)).abs() < 1e-3);
         assert!((local.y - (rect.height() * 0.5 - py)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn quick_find_focuses_search_field_on_open() {
+        let mut app = test_app();
+        let ctx = egui::Context::default();
+        app.open_dialog(Dialog::Search);
+        assert!(app.search_focus_pending);
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ui::show_dialogs(&mut app, ui)
+        });
+        out.textures_delta.clear();
+        assert!(!app.search_focus_pending);
+        let mut input = egui::RawInput::default();
+        input.events.push(egui::Event::Text("M31".into()));
+        let mut out = ctx.run_ui(input, |ui| ui::show_dialogs(&mut app, ui));
+        out.textures_delta.clear();
+        assert_eq!(app.search_query, "M31");
     }
 
     #[test]
