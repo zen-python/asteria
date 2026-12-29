@@ -71,12 +71,33 @@ cargo run --release -p asteria-cli -- build --raw data/raw --out data/catalogs
 - Toolbar: location presets, UTC time and step controls, speed, zoom, mirror/invert, magnitude limits, `Eq`/`Az`/`Hor` grid toggles, theme.
 - `Ctrl+F` quick find, `Ctrl+P` finder chart, `Space` play/pause, `+/-` zoom, arrow keys pan, `Esc` close dialog; keys are ignored while a text field is focused.
 
-## Data Sources and Licenses
+## License
 
-Asteria code is licensed under MIT (see `LICENSE`). Bundled astronomical datasets carry their own licenses:
+Licensed under either of
+
+* Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
+* MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
+
+at your option.
+
+### Data & Ephemerides Attribution
+
+**ATHYG v3.2** (Hipparcos / Tycho-2 / Gaia), CC BY-SA 4.0.
+- **OpenNGC `NGC.csv`**, CC BY-SA 4.0.
+- **d3-celestial** (star names, constellations, Messier), BSD-3-Clause.
+- **VSOP87D** (Bureau des Longitudes / IMCCE) and **ELP2000-82B** (Chapront-Touzé & Chapront), public domain analytical theories.
+- **Caldwell catalog** list data (public compilation).
+
+* Star and deep-sky object catalogs retain their respective upstream data attributions (see [ARCHITECTURE.md](ARCHITECTURE.md) for catalog sources and preprocessing details).
+
+### Contribution
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
+
+Bundled astronomical datasets carry their own licenses:
 
 - **ATHYG v3.2** (Hipparcos / Tycho-2 / Gaia), CC BY-SA 4.0.
 - **OpenNGC `NGC.csv`**, CC BY-SA 4.0.
 - **d3-celestial** (star names, constellations, Messier), BSD-3-Clause.
-- **VSOP87D** (Bureau des Longitudes / IMCCE) and **ELP2000-82B** (Chapront-Touzé & Chapront), public domain.
+- **VSOP87D** (Bureau des Longitudes / IMCCE) and **ELP2000-82B** (Chapront-Touzé & Chapront), public domain analytical theories.
 - **Caldwell catalog** list data (public compilation).
