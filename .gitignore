@@ -10,5 +10,5 @@
 __pycache__/
 *.pyc
 *.exe
-asteria
-asteria-cli
+/asteria
+/asteria-cli
